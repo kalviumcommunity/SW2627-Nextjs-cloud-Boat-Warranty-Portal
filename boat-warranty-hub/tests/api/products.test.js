@@ -1,3 +1,4 @@
+import { getServerSession } from 'next-auth';
 import { GET, POST } from '../../app/api/products/route';
 import { GET as GET_ID, PUT as PUT_ID, DELETE as DELETE_ID } from '../../app/api/products/[id]/route';
 import * as productsService from '../../services/products.service';
@@ -7,6 +8,7 @@ jest.mock('../../services/products.service');
 describe('Products API', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        getServerSession.mockResolvedValue({ user: { id: 1, role: 'ADMIN', email: 'admin@boat.com' } });
     });
 
     describe('GET /api/products', () => {
@@ -86,24 +88,24 @@ describe('Products API', () => {
 
     describe('PUT /api/products/[id]', () => {
         test('returns 200 and updated product', async () => {
-            productsService.updateExistingProduct.mockResolvedValue({ id: 1, name: 'Updated Boat' });
+            productsService.updateExistingProduct.mockResolvedValue({ id: 1, productName: 'Updated Boat' });
             
             const req = new Request('http://localhost/api/products/1', {
                 method: 'PUT',
-                body: JSON.stringify({ name: 'Updated Boat' })
+                body: JSON.stringify({ productName: 'Updated Boat' })
             });
             const res = await PUT_ID(req, { params: Promise.resolve({ id: '1' }) });
             
             expect(res.status).toBe(200);
             const body = await res.json();
             expect(body.success).toBe(true);
-            expect(body.data.name).toBe('Updated Boat');
+            expect(body.data.productName).toBe('Updated Boat');
         });
     });
 
     describe('DELETE /api/products/[id]', () => {
         test('returns 200 on success', async () => {
-            productsService.deleteExisitingProduct.mockResolvedValue({ id: 1 });
+            productsService.deleteExistingProduct.mockResolvedValue({ id: 1 });
             
             const req = new Request('http://localhost/api/products/1', { method: 'DELETE' });
             const res = await DELETE_ID(req, { params: Promise.resolve({ id: '1' }) });

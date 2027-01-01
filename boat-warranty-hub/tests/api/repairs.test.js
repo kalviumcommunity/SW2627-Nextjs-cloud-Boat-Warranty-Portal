@@ -1,3 +1,4 @@
+import { getServerSession } from 'next-auth';
 import { POST } from '../../app/api/repairs/route';
 import { GET as GET_ID, PUT as PUT_ID, DELETE as DELETE_ID } from '../../app/api/repairs/[id]/route';
 import * as repairService from '../../services/repair.service';
@@ -7,6 +8,7 @@ jest.mock('../../services/repair.service');
 describe('Repairs API', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        getServerSession.mockResolvedValue({ user: { id: 1, role: 'ADMIN', email: 'admin@boat.com' } });
     });
 
     describe('POST /api/repairs', () => {

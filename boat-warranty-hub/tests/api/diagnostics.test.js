@@ -1,8 +1,13 @@
+import { getServerSession } from 'next-auth';
 import { GET as getHoisting, POST as postHoisting } from '../../app/api/diagnostics/hoisting-engine/route';
 import { GET as getSystem } from '../../app/api/diagnostics/system/route';
 import { GET as getRules, POST as postRules } from '../../app/api/diagnostics/rules/route';
 
 describe('Diagnostics & Hoisting API Endpoints', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        getServerSession.mockResolvedValue({ user: { id: 1, role: 'ADMIN', email: 'admin@boat.com' } });
+    });
     describe('GET /api/diagnostics/hoisting-engine', () => {
         test('returns 200 with hoisting analysis data', async () => {
             const res = await getHoisting();

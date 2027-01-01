@@ -1,34 +1,39 @@
+import { getServerSession } from 'next-auth';
 import { GET } from '../../app/api/admin/notifications/route';
-import * as repairRepository from '../../repositories/repair.repository';
+import * as repairService from '../../services/repair.service';
 
-jest.mock('../../repositories/repair.repository');
+jest.mock('../../services/repair.service');
 
 describe('Admin Notifications API', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        getServerSession.mockResolvedValue({ user: { id: 1, role: 'ADMIN', email: 'admin@boat.com' } });
     });
 
     describe('GET /api/admin/notifications', () => {
         test('returns 200 and notifications mapped correctly', async () => {
-            const mockRepairs = [
-                {
-                    id: 1,
-                    issue: 'Broken screen',
-                    repairStatus: 'PENDING',
-                    createdAt: new Date(),
-                    product: { productName: 'Boat 1', serialNumber: 'SN1' }
-                },
-                {
-                    id: 2,
-                    issue: 'Battery issue',
-                    repairStatus: 'COMPLETED',
-                    createdAt: new Date(),
-                    product: { productName: 'Boat 2', serialNumber: 'SN2' }
-                }
-            ];
-            
-            repairRepository.getRecentRepairs.mockResolvedValue(mockRepairs);
-            repairRepository.countPendingRepairs.mockResolvedValue(1);
+            repairService.getAdminNotifications.mockResolvedValue({
+                pendingCount: 1,
+                totalCount: 2,
+                notifications: [
+                    {
+                        id: 'repair-1',
+                        repairId: 1,
+                        type: 'REPAIR_REQUEST',
+                        title: 'Repair Ticket #1',
+                        status: 'PENDING',
+                        context: 'warning',
+                    },
+                    {
+                        id: 'repair-2',
+                        repairId: 2,
+                        type: 'REPAIR_REQUEST',
+                        title: 'Repair Ticket #2',
+                        status: 'COMPLETED',
+                        context: 'success',
+                    },
+                ],
+            });
 
             const req = new Request('http://localhost/api/admin/notifications');
             const res = await GET(req);
@@ -43,7 +48,7 @@ describe('Admin Notifications API', () => {
         });
 
         test('returns 500 on error', async () => {
-            repairRepository.getRecentRepairs.mockRejectedValue(new Error('DB error'));
+            repairService.getAdminNotifications.mockRejectedValue(new Error('DB error'));
             
             const req = new Request('http://localhost/api/admin/notifications');
             const res = await GET(req);

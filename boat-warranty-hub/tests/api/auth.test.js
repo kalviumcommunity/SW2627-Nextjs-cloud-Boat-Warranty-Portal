@@ -1,6 +1,7 @@
 import { POST as RegisterPOST } from '../../app/api/auth/register/route';
 import { POST as LoginPOST } from '../../app/api/auth/login/route';
 import * as authService from '../../services/auth.service';
+import { ConflictError } from '../../lib/errors';
 
 jest.mock('../../services/auth.service');
 
@@ -47,6 +48,26 @@ describe('Auth API', () => {
             const body = await res.json();
             expect(body.success).toBe(false);
             expect(body.message).toBe("Validation failed");
+        });
+
+        test('returns 409 on duplicate account', async () => {
+            const validPayload = {
+                name: 'John Doe',
+                email: 'john@example.com',
+                password: 'password123',
+            };
+            authService.registration.mockRejectedValue(new ConflictError('User already exists'));
+
+            const req = new Request('http://localhost/api/auth/register', {
+                method: 'POST',
+                body: JSON.stringify(validPayload),
+            });
+
+            const res = await RegisterPOST(req);
+            expect(res.status).toBe(409);
+            const body = await res.json();
+            expect(body.success).toBe(false);
+            expect(body.message).toBe('User already exists');
         });
     });
 
