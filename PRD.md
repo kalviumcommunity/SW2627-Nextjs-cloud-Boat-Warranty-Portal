@@ -915,31 +915,26 @@ Core JS & Execution Engine
 
 Function Declaration Hoisting, Variable Hoisting (var vs let/const TDZ), Mutual Recursion, Top-Down Declarative Pipelines, Execution Contexts
 
-22. Validation Checklist
+22. Implementation Status (Verified against Codebase)
 
-✅ Business problem clearly defined
-
-✅ Stakeholders identified
-
-✅ KPIs measurable
-
-✅ User stories follow Role → Action → Benefit
-
-✅ MVP scope defined
-
-✅ Features documented
-
-✅ Functional & Non-functional requirements included
-
-✅ Technology stack finalized
-
-✅ Database & APIs documented
-
-✅ Risks identified
-
-✅ Security planned
-
-✅ Sprint timeline prepared
+| Requirement / Feature | Status | Evidence |
+| --- | --- | --- |
+| Multi-layer architecture (UI → API → Service → Repository → Prisma) | Implemented | `app/api/**`, `services/**`, `repositories/**`, `lib/prisma.js` |
+| Customer Registration & Credentials Login (NextAuth + bcrypt + Zod) | Implemented | `app/api/auth/register`, `app/api/auth/login`, `lib/auth.js`, `services/auth.service.js` |
+| Google OAuth 2.0 Sign-In (linking, forced `USER` role, graceful missing-env) | Implemented (mock-tested; live Google credentials required for E2E) | `lib/auth.js`, `services/auth.service.js`, `app/login/page.jsx`, `.env.example`, `tests/lib/auth.oauth.test.js` |
+| Role-Based Authorization (`USER` vs `ADMIN`, handler + middleware + page guards) | Implemented | `middleware.js`, `lib/authz.js`, `app/api/**`, `tests/api/rbac.test.js`, `tests/lib/authz.test.js` |
+| Resource Ownership Checks (`Product.userId`) | Implemented (schema + API enforced; owner selector UI not yet added) | `prisma/schema.prisma`, `lib/authz.js`, `tests/api/rbac.test.js` |
+| Warranty Lookup & Repair Status Calculation | Implemented | `app/warranty-result/page.jsx`, `app/api/warranty/[serial]/route.js`, `services/warranty.service.js` |
+| Product & Repair CRUD APIs | Implemented | `app/api/products/**`, `app/api/repairs/**`, `services/products.service.js`, `services/repair.service.js` |
+| Admin Dashboard Stats & Live Repair Notifications | Implemented | `app/admin/page.jsx`, `app/api/dashboard/stats`, `app/api/admin/notifications` |
+| Warranty Certificate PDF Upload & Signed URL Download (GCS, 5 MB, `%PDF-` check) | Implemented (mock-tested; live GCP credentials required for E2E) | `lib/storage.js`, `services/upload.service.js`, `app/api/products/[id]/warranty-pdf/route.js`, `tests/api/warranty-pdf.test.js` |
+| Diagnostics & Hoisting Rule Execution Engine (ADMIN-only) | Implemented | `services/hoistingDiagnostics.service.js`, `app/api/diagnostics/**`, `tests/api/diagnostics.test.js` |
+| Consistent API Error Handling & Validation | Implemented | `lib/errors.js`, `lib/validations.js`, `tests/lib/errors.test.js` |
+| Structured Logging (Pino) | Implemented | `lib/logger.js` |
+| CI Pipeline (Prisma validate/generate, ESLint, Jest coverage, Next build) | Implemented | `.github/workflows/ci.yml` |
+| Forgot Password / Reset Password Backend APIs | Not Implemented (UI pages exist; API routes missing) | `app/forgot-password/page.jsx`, `app/reset-password/page.jsx` |
+| Contact Form Backend Persistence / Email Delivery | Not Implemented (UI mocks submission via `setTimeout`; `services/email.service.js` unused) | `app/contact/page.jsx`, `services/email.service.js` |
+| Dedicated `/upload` Page & `/cart` Route | Not Implemented (`/upload` is a stub; `/cart` route does not exist) | `app/upload/page.jsx`, `components/layout/UserNavbar.jsx` |
 
 23. Conclusion
 
