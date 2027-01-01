@@ -1,3 +1,4 @@
+import { getServerSession } from 'next-auth';
 import { GET } from '../../app/api/dashboard/stats/route';
 import * as dashboardService from '../../services/dashboard.service';
 
@@ -6,6 +7,7 @@ jest.mock('../../services/dashboard.service');
 describe('Dashboard API', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        getServerSession.mockResolvedValue({ user: { id: 1, role: 'ADMIN', email: 'admin@boat.com' } });
     });
 
     describe('GET /api/dashboard/stats', () => {

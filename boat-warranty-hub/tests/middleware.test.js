@@ -60,4 +60,48 @@ describe('Middleware', () => {
         
         expect(res).toBeDefined();
     });
+
+    test('allows public GET warranty lookup without token', async () => {
+        const req = createRequest('/api/warranty/SN12345', 'GET');
+        const res = await middleware(req);
+        expect(res).toBeDefined();
+        expect(getToken).not.toHaveBeenCalled();
+    });
+
+    test('requires authentication for POST /api/warranty/[serial]/repairs', async () => {
+        getToken.mockResolvedValue(null);
+        const req = createRequest('/api/warranty/SN12345/repairs', 'POST');
+        const res = await middleware(req);
+        expect(res.status).toBe(401);
+    });
+
+    test('blocks USER from /api/diagnostics routes with 403', async () => {
+        getToken.mockResolvedValue({ role: 'USER' });
+        const req = createRequest('/api/diagnostics/system', 'GET');
+        const res = await middleware(req);
+        expect(res.status).toBe(403);
+    });
+
+    test('redirects unauthenticated visitors from /admin to /admin/login', async () => {
+        getToken.mockResolvedValue(null);
+        const req = createRequest('/admin', 'GET');
+        const res = await middleware(req);
+        expect([302, 307]).toContain(res.status);
+        expect(res.headers.get('location')).toContain('/admin/login');
+    });
+
+    test('redirects USER role from /add-product to /home', async () => {
+        getToken.mockResolvedValue({ role: 'USER', id: 2 });
+        const req = createRequest('/add-product', 'GET');
+        const res = await middleware(req);
+        expect([302, 307]).toContain(res.status);
+        expect(res.headers.get('location')).toContain('/home');
+    });
+
+    test('allows /admin/login without token', async () => {
+        const req = createRequest('/admin/login', 'GET');
+        const res = await middleware(req);
+        expect(res).toBeDefined();
+        expect(getToken).not.toHaveBeenCalled();
+    });
 });

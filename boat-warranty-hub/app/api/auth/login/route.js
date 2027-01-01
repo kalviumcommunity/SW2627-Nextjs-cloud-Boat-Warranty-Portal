@@ -1,12 +1,12 @@
-import {NextResponse} from "next/server";
+import { NextResponse } from "next/server";
 import { loginUser } from "../../../../services/auth.service";
 import { loginSchema } from "../../../../lib/validations";
+import { handleApiError } from "@/lib/errors";
 import logger from "@/lib/logger";
 
-export async function POST(request){
-    let body = {};
+export async function POST(request) {
     try {
-        body = await request.json();
+        const body = await request.json();
 
         const validation = loginSchema.safeParse(body);
 
@@ -24,11 +24,17 @@ export async function POST(request){
         const user = await loginUser(validation.data);
 
         return NextResponse.json(
-            {success:true,data:user},{status:200}
-        )
+            { success: true, data: user },
+            { status: 200 }
+        );
     } catch (error) {
-        logger.error({ error, email: body?.email }, "Failed login API request");
-
-        return NextResponse.json({success:false,message:error.message},{status:401})
+        if (error?.statusCode === 401 || error?.message === "Invalid password or email" || error?.message === "Invalid email or password") {
+            logger.warn("Failed login API attempt");
+            return NextResponse.json(
+                { success: false, message: error.message || "Invalid email or password" },
+                { status: 401 }
+            );
+        }
+        return handleApiError(error, "Login failed", { route: "/api/auth/login" });
     }
 }

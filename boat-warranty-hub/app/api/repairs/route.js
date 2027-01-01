@@ -1,34 +1,39 @@
 import { NextResponse } from "next/server";
 import { addRepair } from "../../../services/repair.service";
 import { createRepairSchema } from "../../../lib/validations";
-import logger from "@/lib/logger";
+import { requireAdmin } from "@/lib/authz";
+import { handleApiError } from "@/lib/errors";
 
-export async function POST(request){
+export async function POST(request) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
+
     try {
         const body = await request.json();
 
-        const validation = createRepairSchema.safeParse(body)
+        const validation = createRepairSchema.safeParse(body);
 
-        if(!validation.success){
-            return  NextResponse.json({
-                success:false,
-                message:"Validation failed",
-                errors:validation.error.flatten().fieldErrors,
-            },{status:400});
+        if (!validation.success) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Validation failed",
+                    errors: validation.error.flatten().fieldErrors,
+                },
+                { status: 400 }
+            );
         }
 
         const repair = await addRepair(validation.data);
 
-        return NextResponse.json({
-            success:true,
-            data:repair
-        },{status:201})
+        return NextResponse.json(
+            {
+                success: true,
+                data: repair,
+            },
+            { status: 201 }
+        );
     } catch (error) {
-        logger.error({ error }, "Failed to add repair");
-        return NextResponse.json({
-            success:false,
-            message:error.message
-        },{status:500})
+        return handleApiError(error, "Failed to add repair", { route: "/api/repairs" });
     }
 }
-

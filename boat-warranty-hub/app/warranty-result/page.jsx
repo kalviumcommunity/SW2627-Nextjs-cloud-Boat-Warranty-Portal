@@ -75,8 +75,8 @@ function WarrantyResultContent() {
 
   const handleRepairSubmit = async (e) => {
     e.preventDefault();
-    if (!issueText || issueText.trim().length === 0) {
-      const warningText = "Please write your issue / complaint before submitting.";
+    if (!issueText || issueText.trim().length < 5) {
+      const warningText = "Please describe your issue in at least 5 characters before submitting.";
       setRepairMsg({ type: 'error', text: warningText });
       showToast.warning(warningText, 'DETAILS REQUIRED');
       return;
@@ -128,7 +128,7 @@ function WarrantyResultContent() {
       }
 
       try {
-        const res = await fetch(`/api/warranty/${serial}`);
+        const res = await fetch(`/api/warranty/${encodeURIComponent(serial)}`);
         if (!res.ok) {
           throw new Error('Product not found or invalid serial number.');
         }
@@ -171,7 +171,7 @@ function WarrantyResultContent() {
           purchaseDate: formatDate(data.purchaseDate),
           warrantyStart: formatDate(data.purchaseDate),
           warrantyExpiry: formatDate(data.warrantyExpiry),
-          status: data.warrantyStatus === 'ACTIVE' ? 'Active' : 'Expired',
+          status: data.warrantyStatus === 'ACTIVE' ? 'Active' : data.warrantyStatus === 'INACTIVE' ? 'Inactive' : 'Expired',
           daysLeft,
           ...template,
           claimSteps: defaultClaimSteps,

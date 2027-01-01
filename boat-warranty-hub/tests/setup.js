@@ -13,6 +13,13 @@ jest.mock('@/lib/storage', () => require('./__mocks__/storage'));
 // Mock Logger
 jest.mock('@/lib/logger', () => require('./__mocks__/logger'));
 
+// Mock next-auth getServerSession globally (defaults to null / unauthenticated unless overridden in tests)
+jest.mock('next-auth', () => ({
+    __esModule: true,
+    default: jest.fn(() => jest.fn()),
+    getServerSession: jest.fn(),
+}));
+
 // Mock Next.js Navigation
 jest.mock('next/navigation', () => ({
     useRouter: () => ({
@@ -35,13 +42,15 @@ jest.mock('next/router', () => ({
     }),
 }));
 
-// Mock NextAuth
+// Mock NextAuth React
 jest.mock('next-auth/react', () => ({
     useSession: () => ({
-        data: { user: { email: 'admin@boat.com', name: 'Admin' } },
+        data: { user: { id: 1, email: 'admin@boat.com', name: 'Admin', role: 'ADMIN' } },
         status: 'authenticated',
     }),
+    signIn: jest.fn(),
     signOut: jest.fn(),
+    getProviders: jest.fn().mockResolvedValue({ credentials: { id: 'credentials', name: 'Credentials' } }),
 }));
 
 // Clear all mocks before each test

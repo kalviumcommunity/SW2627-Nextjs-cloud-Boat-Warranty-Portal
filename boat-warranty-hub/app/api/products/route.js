@@ -1,69 +1,63 @@
 import { NextResponse } from "next/server";
 import { addProduct, getAllProducts } from "../../../services/products.service";
 import { productSchema } from "../../../lib/validations";
+import { requireAdmin, requireAuth } from "@/lib/authz";
+import { handleApiError } from "@/lib/errors";
 import logger from "@/lib/logger";
 
-export async function GET(){
+export async function GET(request) {
+    const { session, errorResponse } = await requireAuth(request);
+    if (errorResponse) return errorResponse;
 
     try {
-
         const products = await getAllProducts();
+        const visibleProducts =
+            session.user.role === "ADMIN"
+                ? products
+                : products.filter(
+                    (p) => p.userId === null || p.userId === undefined || String(p.userId) === String(session.user.id)
+                );
 
-        return NextResponse.json(products);
-
-    } catch(error){
-
-        logger.error({ error }, "Failed to fetch products");
-
+        return NextResponse.json(visibleProducts);
+    } catch (error) {
+        logger.error({ errorName: error?.name }, "Failed to fetch products");
         return NextResponse.json(
             {
-                success:false,
-                error:"Failed to fetch products"
+                success: false,
+                error: "Failed to fetch products",
             },
-            {
-                status:500
-            }
+            { status: 500 }
         );
     }
 }
 
+export async function POST(request) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
 
-export async function POST(request){
     try {
         const body = await request.json();
 
         const validation = productSchema.safeParse(body);
 
-        if(!validation.success){
+        if (!validation.success) {
             return NextResponse.json(
-                {success:false,message:"Validation failed",errors:validation.error.flatten().fieldErrors},
-                {status:400}
-            )
+                {
+                    success: false,
+                    message: "Validation failed",
+                    errors: validation.error.flatten().fieldErrors,
+                },
+                { status: 400 }
+            );
         }
 
         const product = await addProduct(validation.data);
 
-        if(product.error){
-            return NextResponse.json(
-                product,
-                {
-                    status:400
-                }
-            )
-        }
-
         return NextResponse.json(
-            {success:true,data:product},
-            {
-                status:201
-            }
+            { success: true, data: product },
+            { status: 201 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to create product");
-
-        return NextResponse.json(
-            {success:false,message:"Failed to create product"},
-            {status: 500}
-        )
+        return handleApiError(error, "Failed to create product", { route: "/api/products" });
     }
 }

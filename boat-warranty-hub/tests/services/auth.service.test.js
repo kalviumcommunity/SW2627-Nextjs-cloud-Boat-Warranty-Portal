@@ -50,7 +50,32 @@ describe('Auth Service', () => {
             userRepository.findUserByEmailOrPhone.mockResolvedValue({ id: 1, password: 'hashed_password' });
             bcrypt.compare.mockResolvedValue(false);
             await expect(authService.loginUser({ email: 'test@test.com', password: 'wrongpassword' }))
-                .rejects.toThrow("Invalid password or email");
+                .rejects.toThrow("Invalid email or password");
+        });
+
+        test('rejects credential login for OAuth-only user with null password', async () => {
+            userRepository.findUserByEmailOrPhone.mockResolvedValue({ id: 1, email: 'oauth@test.com', password: null });
+            await expect(authService.loginUser({ email: 'oauth@test.com', password: 'password123' }))
+                .rejects.toThrow("Invalid email or password");
+            expect(bcrypt.compare).not.toHaveBeenCalled();
+        });
+
+        test('strips client-supplied role during registration', async () => {
+            userRepository.findUserByEmail.mockResolvedValue(null);
+            bcrypt.hash.mockResolvedValue('hashed_password');
+            userRepository.createUser.mockResolvedValue({ id: 2, email: 'attacker@test.com', password: 'hashed_password', role: 'USER' });
+
+            await authService.registration({
+                email: 'ATTACKER@TEST.COM',
+                password: 'password123',
+                role: 'ADMIN',
+            });
+
+            expect(userRepository.createUser).toHaveBeenCalledWith({
+                email: 'attacker@test.com',
+                password: 'hashed_password',
+                role: 'USER',
+            });
         });
 
         test('returns safe user if login is successful', async () => {
@@ -61,6 +86,66 @@ describe('Auth Service', () => {
             
             expect(result).not.toHaveProperty('password');
             expect(result.email).toBe('test@test.com');
+        });
+    });
+
+    describe('findOrCreateOAuthUser', () => {
+        test('rejects missing email', async () => {
+            await expect(authService.findOrCreateOAuthUser({ name: 'No Email', email: '' }))
+                .rejects.toThrow('OAuth provider did not return a valid email address');
+        });
+
+        test('rejects unverified email', async () => {
+            await expect(authService.findOrCreateOAuthUser({ name: 'Unverified', email: 'u@test.com', emailVerified: false }))
+                .rejects.toThrow('OAuth email address is not verified');
+        });
+
+        test('associates with existing account without creating duplicate or leaking password', async () => {
+            userRepository.findUserByEmail.mockResolvedValue({
+                id: 5,
+                name: 'Existing',
+                email: 'existing@test.com',
+                password: 'hashed_password',
+                role: 'ADMIN',
+            });
+
+            const result = await authService.findOrCreateOAuthUser({
+                name: 'Different Name',
+                email: 'EXISTING@test.com',
+                emailVerified: true,
+            });
+
+            expect(userRepository.createUser).not.toHaveBeenCalled();
+            expect(result.id).toBe(5);
+            expect(result.role).toBe('ADMIN');
+            expect(result).not.toHaveProperty('password');
+        });
+
+        test('creates new OAuth user with null password and USER role', async () => {
+            userRepository.findUserByEmail.mockResolvedValue(null);
+            userRepository.createUser.mockResolvedValue({
+                id: 9,
+                name: 'New Google User',
+                email: 'new@test.com',
+                password: null,
+                role: 'USER',
+            });
+
+            const result = await authService.findOrCreateOAuthUser({
+                name: 'New Google User',
+                email: 'New@Test.com',
+                emailVerified: true,
+            });
+
+            expect(userRepository.createUser).toHaveBeenCalledWith({
+                name: 'New Google User',
+                email: 'new@test.com',
+                password: null,
+                phone: null,
+                role: 'USER',
+            });
+            expect(result.role).toBe('USER');
+            expect(result).not.toHaveProperty('password');
         });
     });
 });
