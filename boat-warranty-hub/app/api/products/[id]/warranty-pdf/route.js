@@ -1,86 +1,108 @@
 import { NextResponse } from "next/server";
 import { uploadProductWarrantyPdf, getWarrantyPdf } from "@/services/upload.service";
-import logger from "@/lib/logger";
+import { getProductById } from "@/services/products.service";
+import { requireAdmin, requireAuth, requireOwnerOrAdmin } from "@/lib/authz";
+import { handleApiError, parsePositiveIntId } from "@/lib/errors";
 
-export async function POST(request,context){
-    try{
-        const {id} = await context.params;
-        
-        const productId = Number(id);
+const MAX_PDF_SIZE_BYTES = 5 * 1024 * 1024;
+const PDF_MAGIC_BYTES = Buffer.from("%PDF-");
 
-        const formData = await request.formData();
+async function hasValidPdfSignature(file) {
+    if (typeof file?.arrayBuffer !== "function") {
+        return false;
+    }
+    const headerBuffer = Buffer.from(await file.slice(0, 5).arrayBuffer());
+    return headerBuffer.equals(PDF_MAGIC_BYTES);
+}
 
-        const forceReplace = formData.get("forceReplace") === "true";
+export async function POST(request, context) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
 
-        const file = formData.get("file");
-
-        if(!file){
-            return NextResponse.json({
-                success:false,
-                message:"PDF file is required"
-            },{status:400});
-        }
-
-        if (file.type !== "application/pdf") {
+    try {
+        const { id } = await context.params;
+        const productId = parsePositiveIntId(id);
+        if (!productId) {
             return NextResponse.json(
-                {
-                    success: false,
-                    message: "Only PDF files are allowed.",
-                },
+                { success: false, message: "Invalid product ID" },
                 { status: 400 }
             );
         }
 
-        const MAX_SIZE = 5*1024*1024;
-        if(file.size>MAX_SIZE){
-            return NextResponse.json({
-                success:false,
-                message:"PDF size must not exceed 5 MB",
-            },{status:400});
+        const formData = await request.formData();
+        const forceReplace = formData.get("forceReplace") === "true";
+        const file = formData.get("file");
+
+        if (!file || typeof file === "string") {
+            return NextResponse.json(
+                { success: false, message: "PDF file is required" },
+                { status: 400 }
+            );
         }
 
-        const product = await uploadProductWarrantyPdf(productId,file,forceReplace);
+        if (file.type !== "application/pdf") {
+            return NextResponse.json(
+                { success: false, message: "Only PDF files are allowed." },
+                { status: 400 }
+            );
+        }
 
-        return NextResponse.json({
-            success:true,
-            message:"Warranty certificate uploaded successfully.",
-            data:product
-        },{status:200})
-    }catch(error){
-        logger.error(
+        if (file.size <= 0 || file.size > MAX_PDF_SIZE_BYTES) {
+            return NextResponse.json(
+                { success: false, message: "PDF size must not exceed 5 MB" },
+                { status: 400 }
+            );
+        }
+
+        const validSignature = await hasValidPdfSignature(file);
+        if (!validSignature) {
+            return NextResponse.json(
+                { success: false, message: "Uploaded file is not a valid PDF document." },
+                { status: 400 }
+            );
+        }
+
+        const product = await uploadProductWarrantyPdf(productId, file, forceReplace);
+
+        return NextResponse.json(
             {
-                message: error.message,
-                stack: error.stack,
+                success: true,
+                message: "Warranty certificate uploaded successfully.",
+                data: product,
             },
-            "Failed to upload warranty PDF"
+            { status: 200 }
         );
-        return NextResponse.json({
-            success:false,
-            message:error.message
-        },{status:500});
+    } catch (error) {
+        return handleApiError(error, "Failed to upload warranty PDF", {
+            route: "/api/products/[id]/warranty-pdf",
+        });
     }
 }
 
+export async function GET(request, context) {
+    const { errorResponse: authError } = await requireAuth(request);
+    if (authError) return authError;
 
-export async function GET(request,context){
+    try {
+        const { id } = await context.params;
+        const productId = parsePositiveIntId(id);
+        if (!productId) {
+            return NextResponse.json(
+                { success: false, message: "Invalid product ID" },
+                { status: 400 }
+            );
+        }
 
-    try{
-        
-        const {id} = await context.params;
-        
-        const productId = Number(id);
+        const product = await getProductById(productId);
+        const { errorResponse: ownerError } = await requireOwnerOrAdmin(product.userId, request);
+        if (ownerError) return ownerError;
 
         const signedUrl = await getWarrantyPdf(productId);
 
         return Response.redirect(signedUrl);
-
-    }catch(error){
-        logger.error({ error }, "Failed to fetch warranty PDF");
-        return NextResponse.json({
-            success:false,
-            message:error.message
-        },{status:404});
-
+    } catch (error) {
+        return handleApiError(error, "Failed to fetch warranty PDF", {
+            route: "/api/products/[id]/warranty-pdf",
+        });
     }
-
 }

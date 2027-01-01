@@ -1,34 +1,33 @@
 import { NextResponse } from "next/server";
-import { 
-    analyzeHoistingMechanics, 
-    evaluateWarrantyDiagnostics 
+import {
+    analyzeHoistingMechanics,
+    evaluateWarrantyDiagnostics,
 } from "@/services/hoistingDiagnostics.service";
-import logger from "@/lib/logger";
+import { diagnosticPayloadSchema } from "@/lib/validations";
+import { requireAdmin } from "@/lib/authz";
+import { handleApiError } from "@/lib/errors";
 
 /**
  * GET /api/diagnostics/hoisting-engine
  * Runs hoisting simulation benchmarks and returns execution context introspection details.
  */
-export async function GET() {
+export async function GET(request) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
+
     try {
         const hoistingAnalysis = analyzeHoistingMechanics();
         return NextResponse.json(
             {
                 success: true,
-                data: hoistingAnalysis
+                data: hoistingAnalysis,
             },
             { status: 200 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to analyze hoisting mechanics");
-        return NextResponse.json(
-            {
-                success: false,
-                message: "Failed to analyze JavaScript hoisting mechanics",
-                error: error.message
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, "Failed to analyze JavaScript hoisting mechanics", {
+            route: "/api/diagnostics/hoisting-engine",
+        });
     }
 }
 
@@ -37,26 +36,35 @@ export async function GET() {
  * Evaluates custom claim or telemetry payloads through the hoisting-powered pipeline.
  */
 export async function POST(request) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
+
     try {
         const body = await request.json();
-        const diagnosticResult = evaluateWarrantyDiagnostics(body);
+        const validation = diagnosticPayloadSchema.safeParse(body);
+        if (!validation.success) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Validation failed",
+                    errors: validation.error.flatten().fieldErrors,
+                },
+                { status: 400 }
+            );
+        }
+
+        const diagnosticResult = evaluateWarrantyDiagnostics(validation.data);
 
         return NextResponse.json(
             {
                 success: true,
-                data: diagnosticResult
+                data: diagnosticResult,
             },
             { status: 200 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to execute hoisting-driven diagnostics");
-        return NextResponse.json(
-            {
-                success: false,
-                message: "Failed to execute diagnostic evaluation",
-                error: error.message
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, "Failed to execute diagnostic evaluation", {
+            route: "/api/diagnostics/hoisting-engine",
+        });
     }
 }

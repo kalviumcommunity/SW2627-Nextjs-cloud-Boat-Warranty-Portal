@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { runFullSystemDiagnostics } from "@/services/hoistingDiagnostics.service";
-import logger from "@/lib/logger";
+import { requireAdmin } from "@/lib/authz";
+import { handleApiError } from "@/lib/errors";
 
 /**
  * GET /api/diagnostics/system
  * Returns a comprehensive system diagnostics report with runtime telemetry and engine status.
  */
 export async function GET(request) {
+    const { errorResponse } = await requireAdmin(request);
+    if (errorResponse) return errorResponse;
+
     try {
         const { searchParams } = new URL(request.url);
         const includeDetails = searchParams.get("includeDetails") === "true";
@@ -16,19 +20,13 @@ export async function GET(request) {
         return NextResponse.json(
             {
                 success: true,
-                data: diagnosticReport
+                data: diagnosticReport,
             },
             { status: 200 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to generate system diagnostics report");
-        return NextResponse.json(
-            {
-                success: false,
-                message: "Failed to generate system diagnostics report",
-                error: error.message
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, "Failed to generate system diagnostics report", {
+            route: "/api/diagnostics/system",
+        });
     }
 }

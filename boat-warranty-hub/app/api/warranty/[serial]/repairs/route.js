@@ -1,19 +1,35 @@
 import { NextResponse } from "next/server";
 import { getRepairsBySerialNumber, addRepair } from "@/services/repair.service";
 import { findProductBySerialNumber } from "@/repositories/product.repository";
-import logger from "@/lib/logger";
+import { customerRepairRequestSchema } from "@/lib/validations";
+import { requireAuth, requireOwnerOrAdmin } from "@/lib/authz";
+import { handleApiError } from "@/lib/errors";
 
 export async function GET(request, context) {
+    const { errorResponse: authError } = await requireAuth(request);
+    if (authError) return authError;
+
     try {
         const { serial } = await context.params;
-        if (!serial) {
+        if (!serial || !serial.trim()) {
             return NextResponse.json(
                 { success: false, message: "Serial number is required" },
                 { status: 400 }
             );
         }
 
-        const repairs = await getRepairsBySerialNumber(serial);
+        const product = await findProductBySerialNumber(serial.trim());
+        if (!product) {
+            return NextResponse.json(
+                { success: false, message: "Product not found" },
+                { status: 404 }
+            );
+        }
+
+        const { errorResponse: ownerError } = await requireOwnerOrAdmin(product.userId, request);
+        if (ownerError) return ownerError;
+
+        const repairs = await getRepairsBySerialNumber(serial.trim());
 
         return NextResponse.json(
             {
@@ -23,21 +39,19 @@ export async function GET(request, context) {
             { status: 200 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to fetch repairs for serial number");
-        return NextResponse.json(
-            {
-                success: false,
-                message: "Failed to fetch repair history",
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, "Failed to fetch repair history", {
+            route: "/api/warranty/[serial]/repairs",
+        });
     }
 }
 
 export async function POST(request, context) {
+    const { errorResponse: authError } = await requireAuth(request);
+    if (authError) return authError;
+
     try {
         const { serial } = await context.params;
-        if (!serial) {
+        if (!serial || !serial.trim()) {
             return NextResponse.json(
                 { success: false, message: "Serial number is required" },
                 { status: 400 }
@@ -45,14 +59,19 @@ export async function POST(request, context) {
         }
 
         const body = await request.json();
-        if (!body.issue) {
+        const validation = customerRepairRequestSchema.safeParse(body);
+        if (!validation.success) {
             return NextResponse.json(
-                { success: false, message: "Issue description is required" },
+                {
+                    success: false,
+                    message: "Validation failed",
+                    errors: validation.error.flatten().fieldErrors,
+                },
                 { status: 400 }
             );
         }
 
-        const product = await findProductBySerialNumber(serial);
+        const product = await findProductBySerialNumber(serial.trim());
         if (!product) {
             return NextResponse.json(
                 { success: false, message: "Product not found" },
@@ -60,8 +79,11 @@ export async function POST(request, context) {
             );
         }
 
+        const { errorResponse: ownerError } = await requireOwnerOrAdmin(product.userId, request);
+        if (ownerError) return ownerError;
+
         const repair = await addRepair({
-            issue: body.issue,
+            issue: validation.data.issue,
             productId: product.id,
         });
 
@@ -73,13 +95,8 @@ export async function POST(request, context) {
             { status: 201 }
         );
     } catch (error) {
-        logger.error({ error }, "Failed to create repair request");
-        return NextResponse.json(
-            {
-                success: false,
-                message: error.message || "Failed to submit repair request",
-            },
-            { status: 500 }
-        );
+        return handleApiError(error, "Failed to submit repair request", {
+            route: "/api/warranty/[serial]/repairs",
+        });
     }
 }
