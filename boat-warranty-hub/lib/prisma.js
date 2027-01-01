@@ -9,7 +9,7 @@ const prismaAdapter = new PrismaPg(pool);
 
 const prisma = globalForPrisma.prisma || new PrismaClient({
   adapter: prismaAdapter,
-  log: ["query", "warn", "error"],
+  log: process.env.NODE_ENV === "development" ? ["query", "warn", "error"] : ["error"],
 });
 
 if (process.env.NODE_ENV !== "production") {
