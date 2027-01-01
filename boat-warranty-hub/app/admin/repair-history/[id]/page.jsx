@@ -15,7 +15,7 @@ export default function AdminRepairDetailsPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
-  const { status } = useSession();
+  const { data: session, status } = useSession();
 
   const [repair, setRepair] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,11 +29,13 @@ export default function AdminRepairDetailsPage() {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/admin/login');
+    } else if (status === 'authenticated' && session?.user?.role !== 'ADMIN') {
+      router.push('/home');
     }
-  }, [status, router]);
+  }, [status, session?.user?.role, router]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || !id) return;
+    if (status !== 'authenticated' || session?.user?.role !== 'ADMIN' || !id) return;
     
     const fetchRepair = async () => {
       try {
@@ -54,7 +56,7 @@ export default function AdminRepairDetailsPage() {
     };
     
     fetchRepair();
-  }, [id, status]);
+  }, [id, status, session?.user?.role]);
 
   const handleSave = async () => {
     setSaving(true);

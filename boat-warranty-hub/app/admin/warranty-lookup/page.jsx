@@ -349,10 +349,12 @@ export default function AdminWarrantyLookupPage() {
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/admin/login');
+    } else if (status === 'authenticated' && admin?.role !== 'ADMIN') {
+      router.push('/home');
     }
-  }, [status, router]);
+  }, [status, admin?.role, router]);
 
-  if (loading || !admin) {
+  if (loading || !admin || admin?.role !== 'ADMIN') {
     return (
       <div style={{ background: '#f5f5f5', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Inter, sans-serif', color: '#888', fontSize: '1rem' }}>
         Verifying admin access…

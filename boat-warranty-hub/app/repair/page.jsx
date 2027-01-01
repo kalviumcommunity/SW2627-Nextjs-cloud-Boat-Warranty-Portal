@@ -329,10 +329,10 @@ function RepairContent() {
                         </Link>
                       </td>
                       <td style={{ padding: '20px 12px', fontSize: '0.88rem', color: '#444', lineHeight: 1.4 }}>
-                        Official Service Center
+                        {row.serviceCenter || 'Not assigned'}
                       </td>
                       <td style={{ padding: '20px 12px', fontSize: '0.88rem', color: '#444' }}>
-                        Assigned Tech
+                        {row.technician || 'Unassigned'}
                       </td>
                       <td style={{ padding: '20px 12px' }}>
                         <span style={{

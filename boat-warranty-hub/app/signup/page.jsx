@@ -19,6 +19,7 @@ export default function SignUpPage() {
   });
   const [errors, setErrors] = useState({});
   const [showBanner, setShowBanner] = useState(false);
+  const [serverError, setServerError] = useState('');
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -26,10 +27,14 @@ export default function SignUpPage() {
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
+    if (serverError) {
+      setServerError('');
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setServerError('');
     const newErrors = {};
     const labels = {
       fullName: 'Full Name',
@@ -43,6 +48,18 @@ export default function SignUpPage() {
         newErrors[key] = `${labels[key]} is required`;
       }
     });
+    if (!newErrors.fullName && formData.fullName.trim().length < 3) {
+      newErrors.fullName = 'Name must be at least 3 characters';
+    }
+    if (!newErrors.phone && !/^[0-9]{10}$/.test(formData.phone.trim())) {
+      newErrors.phone = 'Phone number must contain exactly 10 digits';
+    }
+    if (!newErrors.password && formData.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters';
+    }
+    if (!newErrors.confirmPassword && formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       setShowBanner(true);
@@ -52,16 +69,16 @@ export default function SignUpPage() {
 
     try {
       await registerApi({
-        name: formData.fullName,
-        email: formData.email,
-        phone: formData.phone,
+        name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
         password: formData.password,
       });
       // All fields filled & registered — redirect to login
       router.push('/login');
     } catch (error) {
       console.error('Registration error:', error);
-      alert(error.message || 'Registration failed');
+      setServerError(error.message || 'Registration failed');
     }
   };
 
@@ -458,13 +475,13 @@ export default function SignUpPage() {
             </div>
 
             {/* Validation Banner */}
-            {showBanner && (
+            {(showBanner || serverError) && (
               <div style={{
                 background: 'rgba(232, 0, 29, 0.08)',
                 border: '1.5px solid rgba(232, 0, 29, 0.4)',
                 borderRadius: '12px',
                 padding: '14px 18px',
-                marginBottom: '4px',
+                marginBottom: '12px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px',
@@ -476,7 +493,7 @@ export default function SignUpPage() {
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
                 <span style={{ color: '#e8001d', fontSize: '0.88rem', fontWeight: 600 }}>
-                  Please fill in all required fields to continue.
+                  {serverError || 'Please fix the highlighted fields to continue.'}
                 </span>
               </div>
             )}
